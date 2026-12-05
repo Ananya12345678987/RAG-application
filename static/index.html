@@ -122,7 +122,7 @@ $("form").onsubmit = async e => {
   const thinking = addMsg("Thinking...", "bot");
   try {
     const r = await fetch("/api/ask", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question}) });
-    const j = await r.json();
+        const j = await r.json().catch(() => ({ detail: "Server error, check the terminal" }));
     thinking.remove();
     if (r.ok) addMsg(j.answer, "bot", j.sources); else addMsg("Error: " + j.detail, "bot");
   } catch (err) {

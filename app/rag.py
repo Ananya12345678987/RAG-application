@@ -162,7 +162,7 @@ def call_llm(prompt: str) -> str | None:
         from google import genai
 
         client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-        resp = client.models.generate_content(model=model or "gemini-flash-latest", contents=prompt)
+        resp = client.models.generate_content(model=model or "gemini-3.5-flash-lite", contents=prompt)
         return resp.text
     if provider == "openai" and os.getenv("OPENAI_API_KEY"):
         from openai import OpenAI
@@ -202,7 +202,16 @@ class RAG:
         hits = self.store.search(qvec, k)
         if not hits:
             return {"answer": "No documents uploaded yet.", "sources": []}
-        answer = call_llm(PROMPT.format(context=format_context(hits), question=question))
+        try:
+            answer = call_llm(PROMPT.format(context=format_context(hits), question=question))
+        except Exception as e:  # show LLM errors in the UI instead of a 500
+            return {
+                "answer": f"LLM error: {type(e).__name__}: {e}",
+                "sources": [
+                    {"source": h["source"], "page": h.get("page"), "score": round(h["score"], 3), "text": h["text"]}
+                    for h in hits
+                ],
+            }
         if answer is None:
             answer = (
                 "(No LLM API key set, showing the most relevant passages instead.)\n\n"
