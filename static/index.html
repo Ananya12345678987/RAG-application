@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG Document Q&amp;A</title>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --muted:#94a3b8; --text:#e2e8f0; --accent:#6366f1; --border:#334155; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 24px; display:grid; grid-template-columns: 280px 1fr; gap: 20px; }
+  @media (max-width: 760px) { .wrap { grid-template-columns: 1fr; } }
+  h1 { grid-column: 1 / -1; margin: 0; font-size: 1.5rem; }
+  h1 span { color: var(--muted); font-weight: 400; font-size: .95rem; margin-left: 8px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; }
+  .drop { border:2px dashed var(--border); border-radius:10px; padding:20px; text-align:center; cursor:pointer; color:var(--muted); }
+  .drop:hover, .drop.over { border-color: var(--accent); color: var(--text); }
+  ul { list-style:none; padding:0; margin:14px 0 0; }
+  li { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--border); font-size:.9rem; }
+  li small { color: var(--muted); }
+  li button { background:none; border:none; color:#f87171; cursor:pointer; font-size:1rem; }
+  #chat { height: 440px; overflow-y:auto; display:flex; flex-direction:column; gap:12px; margin-bottom:14px; }
+  .msg { padding:10px 14px; border-radius:10px; max-width:90%; white-space:pre-wrap; line-height:1.5; }
+  .user { align-self:flex-end; background:var(--accent); }
+  .bot { align-self:flex-start; background:#0b1220; border:1px solid var(--border); }
+  details { margin-top:8px; font-size:.8rem; color:var(--muted); }
+  details p { margin:6px 0; padding:6px 8px; background:var(--card); border-radius:6px; }
+  form { display:flex; gap:8px; }
+  input[type=text] { flex:1; padding:12px; border-radius:8px; border:1px solid var(--border); background:#0b1220; color:var(--text); font-size:1rem; }
+  button.send { padding:0 20px; border:none; border-radius:8px; background:var(--accent); color:white; font-size:1rem; cursor:pointer; }
+  button.send:disabled { opacity:.5; }
+  #status { margin-top:10px; font-size:.85rem; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>RAG Document Q&amp;A <span>Ask questions, answered from your documents</span></h1>
+
+  <div class="card">
+    <div class="drop" id="drop">Click or drop a file<br><small>PDF, DOCX, TXT, MD</small></div>
+    <input type="file" id="file" hidden accept=".pdf,.docx,.txt,.md">
+    <div id="status"></div>
+    <ul id="docs"></ul>
+  </div>
+
+  <div class="card">
+    <div id="chat"><div class="msg bot">Upload a document on the left, then ask me anything about it.</div></div>
+    <form id="form">
+      <input type="text" id="q" placeholder="Ask a question about your documents..." autocomplete="off">
+      <button class="send" id="send">Ask</button>
+    </form>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const chat = $("chat");
+
+function addMsg(text, cls, sources) {
+  const d = document.createElement("div");
+  d.className = "msg " + cls;
+  d.textContent = text;
+  if (sources && sources.length) {
+    const det = document.createElement("details");
+    det.innerHTML = "<summary>Sources (" + sources.length + ")</summary>";
+    sources.forEach(s => {
+      const p = document.createElement("p");
+      const label = s.source + (s.page ? " p." + s.page : "") + " (score " + s.score + ")";
+      p.textContent = label + ": " + s.text.slice(0, 300) + (s.text.length > 300 ? "..." : "");
+      det.appendChild(p);
+    });
+    d.appendChild(det);
+  }
+  chat.appendChild(d);
+  chat.scrollTop = chat.scrollHeight;
+  return d;
+}
+
+async function loadDocs() {
+  const docs = await (await fetch("/api/documents")).json();
+  const ul = $("docs");
+  ul.innerHTML = "";
+  docs.forEach(d => {
+    const li = document.createElement("li");
+    const span = document.createElement("span");
+    span.textContent = d.name + " ";
+    const small = document.createElement("small");
+    small.textContent = "(" + d.chunks + " chunks)";
+    span.appendChild(small);
+    const btn = document.createElement("button");
+    btn.textContent = "×";
+    btn.title = "Remove";
+    btn.onclick = async () => { await fetch("/api/documents/" + encodeURIComponent(d.name), {method: "DELETE"}); loadDocs(); };
+    li.append(span, btn);
+    ul.appendChild(li);
+  });
+}
+
+async function upload(file) {
+  $("status").textContent = "Indexing " + file.name + "...";
+  const fd = new FormData();
+  fd.append("file", file);
+  const r = await fetch("/api/upload", { method: "POST", body: fd });
+  const j = await r.json();
+  $("status").textContent = r.ok ? "Indexed " + j.file + " (" + j.chunks + " chunks)" : "Error: " + j.detail;
+  loadDocs();
+}
+
+$("drop").onclick = () => $("file").click();
+$("file").onchange = e => e.target.files[0] && upload(e.target.files[0]);
+$("drop").ondragover = e => { e.preventDefault(); $("drop").classList.add("over"); };
+$("drop").ondragleave = () => $("drop").classList.remove("over");
+$("drop").ondrop = e => { e.preventDefault(); $("drop").classList.remove("over"); e.dataTransfer.files[0] && upload(e.dataTransfer.files[0]); };
+
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  const question = $("q").value.trim();
+  if (!question) return;
+  $("q").value = "";
+  $("send").disabled = true;
+  addMsg(question, "user");
+  const thinking = addMsg("Thinking...", "bot");
+  try {
+    const r = await fetch("/api/ask", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question}) });
+    const j = await r.json();
+    thinking.remove();
+    if (r.ok) addMsg(j.answer, "bot", j.sources); else addMsg("Error: " + j.detail, "bot");
+  } catch (err) {
+    thinking.remove();
+    addMsg("Request failed: " + err, "bot");
+  }
+  $("send").disabled = false;
+};
+
+loadDocs();
+</script>
+</body>
+</html>
