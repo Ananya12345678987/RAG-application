@@ -31,11 +31,13 @@
   button.send { padding:0 20px; border:none; border-radius:8px; background:var(--accent); color:white; font-size:1rem; cursor:pointer; }
   button.send:disabled { opacity:.5; }
   #status { margin-top:10px; font-size:.85rem; color:var(--muted); }
+  #theme { float:right; background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:999px; padding:6px 14px; cursor:pointer; font-size:.9rem; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>RAG Document Q&amp;A <span>Ask questions, answered from your documents</span></h1>
+  <h1>RAG Document Q&amp;A <span>Ask questions, answered from your documents</span>
+    <button id="theme" type="button">🌙 Night</button></h1>
 
   <div class="card">
     <div class="drop" id="drop">Click or drop a file<br><small>PDF, DOCX, TXT, MD</small></div>
@@ -56,6 +58,20 @@
 <script>
 const $ = id => document.getElementById(id);
 const chat = $("chat");
+
+// Light/dark theme toggle (remembers your choice)
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  $("theme").textContent = t === "dark" ? "☀️ Light" : "🌙 Night";
+}
+let saved = "light";
+try { saved = localStorage.getItem("theme") || "light"; } catch (e) {}
+applyTheme(saved);
+$("theme").onclick = () => {
+  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  applyTheme(next);
+  try { localStorage.setItem("theme", next); } catch (e) {}
+};
 
 function addMsg(text, cls, sources) {
   const d = document.createElement("div");
