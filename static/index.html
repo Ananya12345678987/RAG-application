@@ -123,6 +123,7 @@ async function upload(file) {
   loadDocs();
 }
 
+let history = [];  // conversation so far, sent with each question
 $("drop").onclick = () => $("file").click();
 $("file").onchange = e => e.target.files[0] && upload(e.target.files[0]);
 $("drop").ondragover = e => { e.preventDefault(); $("drop").classList.add("over"); };
@@ -138,10 +139,13 @@ $("form").onsubmit = async e => {
   addMsg(question, "user");
   const thinking = addMsg("Thinking...", "bot");
   try {
-    const r = await fetch("/api/ask", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question}) });
+    const r = await fetch("/api/ask", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question, history}) });
         const j = await r.json().catch(() => ({ detail: "Server error, check the terminal" }));
     thinking.remove();
-    if (r.ok) addMsg(j.answer, "bot", j.sources); else addMsg("Error: " + j.detail, "bot");
+if (r.ok) {
+      addMsg(j.answer, "bot", j.sources);
+      history.push({ role: "user", content: question }, { role: "assistant", content: j.answer });
+    } else addMsg("Error: " + j.detail, "bot");
   } catch (err) {
     thinking.remove();
     addMsg("Request failed: " + err, "bot");

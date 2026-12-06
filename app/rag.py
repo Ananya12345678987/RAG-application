@@ -147,8 +147,7 @@ Mention the source file (and page if given) in brackets, e.g. [report.pdf p.3].
 Context:
 {context}
 
-Question: {question}
-
+{history}Question: {question}
 Answer:"""
 
 
@@ -160,6 +159,20 @@ def format_context(hits: list[dict]) -> str:
     totals = {h["source"]: h["total_pages"] for h in hits if h.get("total_pages")}
     info = "".join(f"[Document info: {s} has {n} pages in total]\n\n" for s, n in totals.items())
     return info + "\n\n---\n\n".join(parts)
+
+
+def format_history(history: list[dict] | None) -> str:
+    history = (history or [])[-6:]  # last 3 exchanges
+    if not history:
+        return ""
+    lines = [f"{'User' if m.get('role') == 'user' else 'Assistant'}: {m.get('content', '')}" for m in history]
+    return "Conversation so far:\n" + "\n".join(lines) + "\n\n"
+
+
+def retrieval_query(question: str, history: list[dict] | None) -> str:
+    """For follow-up questions, also use the last user question to find passages."""
+    last_user = next((m["content"] for m in reversed(history or []) if m.get("role") == "user"), "")
+    return f"{last_user} {question}".strip()
 
 
 def call_llm(prompt: str) -> str | None:
@@ -206,13 +219,13 @@ class RAG:
         self.store.add(chunks, vecs)
         return len(chunks)
 
-    def ask(self, question: str, k: int = TOP_K) -> dict:
-        qvec = self.embedder.embed([question])[0]
+    def ask(self, question: str, k: int = TOP_K, history: list[dict] | None = None) -> dict:
+        qvec = self.embedder.embed([retrieval_query(question, history)])[0]
         hits = self.store.search(qvec, k, question)
         if not hits:
             return {"answer": "No documents uploaded yet.", "sources": []}
         try:
-            answer = call_llm(PROMPT.format(context=format_context(hits), question=question))
+            answer = call_llm(PROMPT.format(context=format_context(hits), history=format_history(history), question=question))
         except Exception as e:  # show LLM errors in the UI instead of a 500
             return {
                 "answer": f"LLM error: {type(e).__name__}: {e}",

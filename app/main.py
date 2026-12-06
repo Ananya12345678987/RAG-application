@@ -5,14 +5,29 @@ from dotenv import load_dotenv
 
 load_dotenv(override=True)
 
-from fastapi import FastAPI, File, HTTPException, UploadFile  # noqa: E402
+import secrets  # noqa: E402
+
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile  # noqa: E402
+from fastapi.security import HTTPBasic, HTTPBasicCredentials  # noqa: E402
 from fastapi.responses import FileResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 from app import rag  # noqa: E402
 
-app = FastAPI(title="RAG Document Q&A")
+APP_PASSWORD = os.getenv("APP_PASSWORD")  # set this when you deploy publicly
+security = HTTPBasic(auto_error=False)
+
+
+def check_auth(creds: HTTPBasicCredentials | None = Depends(security)):
+    """If APP_PASSWORD is set, require it (any username) through the browser login box."""
+    if not APP_PASSWORD:
+        return
+    if creds is None or not secrets.compare_digest(creds.password.encode(), APP_PASSWORD.encode()):
+        raise HTTPException(401, "Password required", headers={"WWW-Authenticate": "Basic"})
+
+
+app = FastAPI(title="RAG Document Q&A", dependencies=[Depends(check_auth)])
 engine = rag.RAG()
 
 import os  # noqa: E402
@@ -27,6 +42,7 @@ MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "20"))
 class Question(BaseModel):
     question: str
     k: int = rag.TOP_K
+    history: list[dict] = []
 
 
 @app.post("/api/upload")
@@ -51,7 +67,7 @@ async def upload(file: UploadFile = File(...)):
 def ask(q: Question):
     if not q.question.strip():
         raise HTTPException(400, "Question is empty.")
-    return engine.ask(q.question.strip(), q.k)
+    return engine.ask(q.question.strip(), q.k, q.history)
 
 
 @app.get("/api/documents")
