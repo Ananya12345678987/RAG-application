@@ -60,10 +60,11 @@ def chunk_text(text: str, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) 
 
 
 def build_chunks(path: Path) -> list[dict]:
+    pages = load_pages(path)
     out = []
-    for page, text in load_pages(path):
+    for page, text in pages:
         for c in chunk_text(text):
-            out.append({"text": c, "source": path.name, "page": page})
+            out.append({"text": c, "source": path.name, "page": page, "total_pages": len(pages)})
     return out
 
 
@@ -124,10 +125,15 @@ class VectorStore:
             counts[m["source"]] = counts.get(m["source"], 0) + 1
         return [{"name": k, "chunks": v} for k, v in sorted(counts.items())]
 
-    def search(self, qvec: np.ndarray, k: int = TOP_K) -> list[dict]:
+    def search(self, qvec: np.ndarray, k: int = TOP_K, query: str = "") -> list[dict]:
         if not self.meta:
             return []
         scores = self.vectors @ qvec  # cosine similarity (vectors are normalized)
+        words = {w for w in re.findall(r"[a-z0-9]+", query.lower()) if len(w) > 2}
+        if words:  # small keyword boost so exact words (names, USN) rank higher
+            for i, m in enumerate(self.meta):
+                overlap = words & set(re.findall(r"[a-z0-9]+", m["text"].lower()))
+                scores[i] += 0.15 * len(overlap) / len(words)
         top = np.argsort(-scores)[:k]
         return [{**self.meta[i], "score": float(scores[i])} for i in top]
 
@@ -135,6 +141,7 @@ class VectorStore:
 # ---------- 5. Generation ----------
 PROMPT = """You are a helpful assistant that answers questions using ONLY the context below.
 If the answer is not in the context, say "I couldn't find that in the uploaded documents."
+If different parts of the context disagree (for example two different numbers), mention both and their pages.
 Mention the source file (and page if given) in brackets, e.g. [report.pdf p.3].
 
 Context:
@@ -150,7 +157,9 @@ def format_context(hits: list[dict]) -> str:
     for h in hits:
         page = f" p.{h['page']}" if h.get("page") else ""
         parts.append(f"[{h['source']}{page}]\n{h['text']}")
-    return "\n\n---\n\n".join(parts)
+    totals = {h["source"]: h["total_pages"] for h in hits if h.get("total_pages")}
+    info = "".join(f"[Document info: {s} has {n} pages in total]\n\n" for s, n in totals.items())
+    return info + "\n\n---\n\n".join(parts)
 
 
 def call_llm(prompt: str) -> str | None:
@@ -199,7 +208,7 @@ class RAG:
 
     def ask(self, question: str, k: int = TOP_K) -> dict:
         qvec = self.embedder.embed([question])[0]
-        hits = self.store.search(qvec, k)
+        hits = self.store.search(qvec, k, question)
         if not hits:
             return {"answer": "No documents uploaded yet.", "sources": []}
         try:
