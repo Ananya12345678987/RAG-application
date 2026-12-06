@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RAG Document Q&amp;A</title>
 <style>
-  :root { --bg:#0f172a; --card:#1e293b; --muted:#94a3b8; --text:#e2e8f0; --accent:#6366f1; --border:#334155; }
-  * { box-sizing: border-box; }
+  :root { --bg:#f1f5f9; --card:#ffffff; --panel:#f8fafc; --muted:#64748b; --text:#0f172a; --accent:#6366f1; --border:#e2e8f0; }
+  [data-theme="dark"] { --bg:#0f172a; --card:#1e293b; --panel:#0b1220; --muted:#94a3b8; --text:#e2e8f0; --border:#334155; }
+* { box-sizing: border-box; }
   body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--text); }
   .wrap { max-width: 1000px; margin: 0 auto; padding: 24px; display:grid; grid-template-columns: 280px 1fr; gap: 20px; }
   @media (max-width: 760px) { .wrap { grid-template-columns: 1fr; } }
@@ -21,12 +22,12 @@
   li button { background:none; border:none; color:#f87171; cursor:pointer; font-size:1rem; }
   #chat { height: 440px; overflow-y:auto; display:flex; flex-direction:column; gap:12px; margin-bottom:14px; }
   .msg { padding:10px 14px; border-radius:10px; max-width:90%; white-space:pre-wrap; line-height:1.5; }
-  .user { align-self:flex-end; background:var(--accent); }
-  .bot { align-self:flex-start; background:#0b1220; border:1px solid var(--border); }
+  .user { align-self:flex-end; background:var(--accent); color:#fff; }
+  .bot { align-self:flex-start; background:var(--panel); border:1px solid var(--border); }
   details { margin-top:8px; font-size:.8rem; color:var(--muted); }
   details p { margin:6px 0; padding:6px 8px; background:var(--card); border-radius:6px; }
   form { display:flex; gap:8px; }
-  input[type=text] { flex:1; padding:12px; border-radius:8px; border:1px solid var(--border); background:#0b1220; color:var(--text); font-size:1rem; }
+  input[type=text] { flex:1; padding:12px; border-radius:8px; border:1px solid var(--border); background:var(--panel); color:var(--text); font-size:1rem; }
   button.send { padding:0 20px; border:none; border-radius:8px; background:var(--accent); color:white; font-size:1rem; cursor:pointer; }
   button.send:disabled { opacity:.5; }
   #status { margin-top:10px; font-size:.85rem; color:var(--muted); }
