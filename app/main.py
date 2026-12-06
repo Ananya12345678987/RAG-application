@@ -2,7 +2,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(override=True)
 
 from fastapi import FastAPI, File, HTTPException, UploadFile  # noqa: E402
 from fastapi.responses import FileResponse  # noqa: E402
@@ -13,6 +13,10 @@ from app import rag  # noqa: E402
 
 app = FastAPI(title="RAG Document Q&A")
 engine = rag.RAG()
+
+import os  # noqa: E402
+
+print(f"[config] provider={os.getenv('LLM_PROVIDER')} key_set={bool(os.getenv('GEMINI_API_KEY'))} model={os.getenv('LLM_MODEL')}")
 
 UPLOAD_DIR = rag.DATA_DIR / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
