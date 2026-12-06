@@ -51,6 +51,7 @@
     <form id="form">
       <input type="text" id="q" placeholder="Ask a question about your documents..." autocomplete="off">
       <button class="send" id="send">Ask</button>
+      <button class="send" id="clear" type="button">Clear</button>
     </form>
   </div>
 </div>
@@ -124,6 +125,11 @@ async function upload(file) {
 }
 
 let history = [];  // conversation so far, sent with each question
+$("clear").onclick = () => {
+  history = [];
+  chat.innerHTML = "";
+  addMsg("Chat cleared. Ask me anything about your documents.", "bot");
+};
 $("drop").onclick = () => $("file").click();
 $("file").onchange = e => e.target.files[0] && upload(e.target.files[0]);
 $("drop").ondragover = e => { e.preventDefault(); $("drop").classList.add("over"); };
