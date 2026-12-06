@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -21,7 +22,7 @@ print(f"[config] provider={os.getenv('LLM_PROVIDER')} key_set={bool(os.getenv('G
 UPLOAD_DIR = rag.DATA_DIR / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR = Path(__file__).parent.parent / "static"
-
+MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "20"))
 
 class Question(BaseModel):
     question: str
@@ -34,7 +35,10 @@ async def upload(file: UploadFile = File(...)):
     if Path(name).suffix.lower() not in rag.SUPPORTED:
         raise HTTPException(400, f"Supported types: {', '.join(sorted(rag.SUPPORTED))}")
     dest = UPLOAD_DIR / name
-    dest.write_bytes(await file.read())
+    data = await file.read()
+    if len(data) > MAX_UPLOAD_MB * 1024 * 1024:
+        raise HTTPException(413, f"File too large (max {MAX_UPLOAD_MB} MB).")
+    dest.write_bytes(data)
     try:
         n = engine.ingest(dest)
     except ValueError as e:
