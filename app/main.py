@@ -63,6 +63,11 @@ def delete_document(name: str):
     return {"deleted": name}
 
 
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "documents": len(engine.store.sources())}
+
+
 @app.get("/")
 def index():
     return FileResponse(STATIC_DIR / "index.html")
